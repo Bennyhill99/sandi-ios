@@ -193,11 +193,21 @@ private struct ContactsStep: View {
                             }
                         }
                     }
+                    Button {
+                        PhoneContactPicker.present { add($0) }
+                    } label: {
+                        SandiCard(highlighted: settings.contacts.isEmpty) {
+                            HStack(spacing: 16) {
+                                IconBadge(systemName: "person.crop.circle.badge.plus", size: 44)
+                                Text("Choose from my contacts").font(.sandiCardTitle).foregroundStyle(.white)
+                            }
+                        }
+                    }
                     Button { showingAdd = true } label: {
                         SandiCard {
                             HStack(spacing: 16) {
                                 IconBadge(systemName: "plus", active: false, size: 44)
-                                Text("Add a contact").font(.sandiCardTitle).foregroundStyle(.white)
+                                Text("Enter a number").font(.sandiCardTitle).foregroundStyle(.white)
                             }
                         }
                     }
@@ -218,8 +228,13 @@ private struct ContactsStep: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
         .sheet(isPresented: $showingAdd) {
-            AddContactView { settings.contacts.append($0) }
+            AddContactView { add($0) }
         }
+    }
+
+    private func add(_ contact: EmergencyContact) {
+        guard !settings.contacts.contains(where: { $0.phone == contact.phone }) else { return }
+        settings.contacts.append(contact)
     }
 }
 

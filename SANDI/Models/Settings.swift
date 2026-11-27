@@ -5,6 +5,14 @@ struct EmergencyContact: Identifiable, Codable, Equatable {
     var name: String
     /// E.164 format, e.g. +447700900123
     var phone: String
+
+    /// Strips formatting and converts UK numbers like 07700 900123 to +447700900123.
+    static func normalise(_ raw: String) -> String {
+        var digits = raw.filter { $0.isNumber || $0 == "+" }
+        if digits.hasPrefix("07") { digits = "+44" + digits.dropFirst() }
+        if digits.hasPrefix("00") { digits = "+" + digits.dropFirst(2) }
+        return digits
+    }
 }
 
 /// User settings, persisted in UserDefaults.

@@ -22,11 +22,27 @@ struct ContactsView: View {
         .background(SandiBackground())
         .navigationTitle("Emergency contacts")
         .toolbar {
-            Button { showingAdd = true } label: { Image(systemName: "plus") }
+            Menu {
+                Button {
+                    PhoneContactPicker.present { add($0) }
+                } label: {
+                    Label("Choose from my contacts", systemImage: "person.crop.circle.badge.plus")
+                }
+                Button { showingAdd = true } label: { Label("Enter a number", systemImage: "keyboard") }
+            } label: {
+                Image(systemName: "plus")
+            }
         }
         .sheet(isPresented: $showingAdd) {
-            AddContactView { settings.contacts.append($0) }
+            AddContactView { add($0) }
         }
+    }
+}
+
+extension ContactsView {
+    fileprivate func add(_ contact: EmergencyContact) {
+        guard !settings.contacts.contains(where: { $0.phone == contact.phone }) else { return }
+        settings.contacts.append(contact)
     }
 }
 
@@ -49,19 +65,13 @@ struct AddContactView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(EmergencyContact(name: name, phone: Self.normalise(phone)))
+                        onSave(EmergencyContact(name: name, phone: EmergencyContact.normalise(phone)))
                         dismiss()
                     }
-                    .disabled(name.isEmpty || Self.normalise(phone).count < 10)
+                    .disabled(name.isEmpty || EmergencyContact.normalise(phone).count < 10)
                 }
             }
         }
     }
 
-    /// Converts UK numbers like 07700 900123 to +447700900123.
-    static func normalise(_ raw: String) -> String {
-        var digits = raw.filter { $0.isNumber || $0 == "+" }
-        if digits.hasPrefix("07") { digits = "+44" + digits.dropFirst() }
-        return digits
-    }
 }
