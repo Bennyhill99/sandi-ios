@@ -35,8 +35,10 @@ Some features need a paid Apple Developer account:
 | Block apps (Family Controls) | No | Yes (development) | Needs Apple's approval |
 | Alarm on silent (Critical Alerts) | No | No | Needs Apple's approval |
 
-If signing fails with a free Apple ID, temporarily remove the Family Controls line
-from `project.yml` and run `xcodegen` again.
+Family Controls is switched off in `project.yml` for now, because free (personal) teams
+can't sign it. App blocking shows "Allow Screen Time access" but won't work until it is turned back on.
+Once the paid developer account is active, uncomment the Family Controls line in `project.yml`
+and run `xcodegen` again.
 
 ## Simulating the dongle
 

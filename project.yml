@@ -30,8 +30,10 @@ targets:
         NSFaceIDUsageDescription: SANDI uses Face ID to confirm it is you before ending an emergency.
     entitlements:
       path: SANDI/SANDI.entitlements
-      properties:
-        com.apple.developer.family-controls: true
+      properties: {}
+        # App blocking. Personal (free) teams can't sign this, so it is off until the
+        # paid Apple Developer account is active. Then uncomment and run xcodegen again.
+        # com.apple.developer.family-controls: true
         # Add once Apple approves the Critical Alerts request:
         # com.apple.developer.usernotifications.critical-alerts: true
     settings:
