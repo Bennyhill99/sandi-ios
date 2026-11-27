@@ -18,12 +18,22 @@ final class AppSettings: ObservableObject {
     /// Base URL of the SANDI alert server. Empty = demo mode (alerts are logged, not sent).
     @Published var serverURL: String { didSet { defaults.set(serverURL, forKey: Keys.server) } }
 
+    // What a charm press activates (the "Now let's get you set up" screen).
+    @Published var sirenEnabled: Bool { didSet { defaults.set(sirenEnabled, forKey: Keys.siren) } }
+    @Published var lockEnabled: Bool { didSet { defaults.set(lockEnabled, forKey: Keys.lock) } }
+    @Published var messageContactsEnabled: Bool { didSet { defaults.set(messageContactsEnabled, forKey: Keys.message) } }
+    @Published var shareLocationEnabled: Bool { didSet { defaults.set(shareLocationEnabled, forKey: Keys.location) } }
+
     private enum Keys {
         static let onboarded = "sandi.onboarded"
         static let userName = "sandi.userName"
         static let contacts = "sandi.contacts"
         static let recording = "sandi.recordingEnabled"
         static let server = "sandi.serverURL"
+        static let siren = "sandi.sirenEnabled"
+        static let lock = "sandi.lockEnabled"
+        static let message = "sandi.messageContactsEnabled"
+        static let location = "sandi.shareLocationEnabled"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -32,6 +42,10 @@ final class AppSettings: ObservableObject {
         userName = defaults.string(forKey: Keys.userName) ?? ""
         recordingEnabled = defaults.bool(forKey: Keys.recording)
         serverURL = defaults.string(forKey: Keys.server) ?? ""
+        sirenEnabled = defaults.object(forKey: Keys.siren) as? Bool ?? true
+        lockEnabled = defaults.object(forKey: Keys.lock) as? Bool ?? true
+        messageContactsEnabled = defaults.object(forKey: Keys.message) as? Bool ?? true
+        shareLocationEnabled = defaults.object(forKey: Keys.location) as? Bool ?? true
         contacts = (defaults.data(forKey: Keys.contacts))
             .flatMap { try? JSONDecoder().decode([EmergencyContact].self, from: $0) } ?? []
     }

@@ -18,6 +18,8 @@ struct ContactsView: View {
             }
             .onDelete { settings.contacts.remove(atOffsets: $0) }
         }
+        .scrollContentBackground(.hidden)
+        .background(SandiBackground())
         .navigationTitle("Emergency contacts")
         .toolbar {
             Button { showingAdd = true } label: { Image(systemName: "plus") }

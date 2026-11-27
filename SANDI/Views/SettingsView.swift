@@ -34,12 +34,14 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Show dongle simulator", isOn: $showDeveloper)
+                Toggle("Show charm simulator", isOn: $showDeveloper)
                 Button("Run setup again") { settings.hasOnboarded = false }
             } header: {
                 Text("Demo")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(SandiBackground())
         .navigationTitle("Settings")
     }
 }

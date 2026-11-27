@@ -9,14 +9,18 @@ enum NotificationService {
         return (try? await UNUserNotificationCenter.current().requestAuthorization(options: options)) ?? false
     }
 
-    static func postEmergency(test: Bool) {
+    static func postEmergency(test: Bool, loud: Bool = true) {
         let content = UNMutableNotificationContent()
         content.title = test ? "SANDI test alert" : "SANDI emergency"
         content.body = test
             ? "Your dongle works. No one was contacted."
             : "Your emergency contacts are being alerted. Open SANDI to see status or mark yourself safe."
-        content.sound = .criticalSoundNamed(UNNotificationSoundName("alarm.wav"), withAudioVolume: 1.0)
-        content.interruptionLevel = .critical
+        if loud {
+            content.sound = .criticalSoundNamed(UNNotificationSoundName("alarm.wav"), withAudioVolume: 1.0)
+            content.interruptionLevel = .critical
+        } else {
+            content.interruptionLevel = .timeSensitive
+        }
         let request = UNNotificationRequest(identifier: "sandi.emergency", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }

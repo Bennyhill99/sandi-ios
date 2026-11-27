@@ -52,16 +52,20 @@ final class EmergencyCoordinator: ObservableObject {
         beginBackgroundTime()
         active = ActiveEmergency(isTest: test)
 
-        audio.startAlarm(recording: settings.recordingEnabled && !test)
-        NotificationService.postEmergency(test: test)
+        if settings.sirenEnabled {
+            audio.startAlarm(recording: settings.recordingEnabled && !test)
+        } else {
+            active?.alarmOn = false
+        }
+        NotificationService.postEmergency(test: test, loud: settings.sirenEnabled)
 
         guard !test else { return }
-        location.start()
-        blocker.block()
+        if settings.shareLocationEnabled { location.start() }
+        if settings.lockEnabled { blocker.block() }
         if settings.recordingEnabled {
             active?.recordingURL = audio.startRecording()
         }
-        Task { await sendAlert() }
+        if settings.messageContactsEnabled { Task { await sendAlert() } }
     }
 
     /// Dongle "cancel" only silences the alarm. Ending the emergency needs the owner.
@@ -91,7 +95,8 @@ final class EmergencyCoordinator: ObservableObject {
 
     /// Re-try sending the alert, e.g. after the phone regains signal.
     func retrySend() {
-        guard let current = active, !current.isTest, current.alertId == nil else { return }
+        guard let current = active, !current.isTest, current.alertId == nil,
+              settings.messageContactsEnabled else { return }
         Task { await sendAlert() }
     }
 
@@ -101,7 +106,7 @@ final class EmergencyCoordinator: ObservableObject {
             let response = try await api.raiseAlert(
                 name: settings.userName.isEmpty ? "A SANDI user" : settings.userName,
                 contacts: settings.contacts,
-                location: location.latest,
+                location: settings.shareLocationEnabled ? location.latest : nil,
                 test: false)
             active?.alertId = response.alertId
             active?.trackingUrl = response.trackingUrl
@@ -115,7 +120,7 @@ final class EmergencyCoordinator: ObservableObject {
     }
 
     private func locationChanged(_ loc: CLLocation) {
-        guard let alertId = active?.alertId, Date().timeIntervalSince(lastLocationSent) > 20 else { return }
+        guard settings.shareLocationEnabled, let alertId = active?.alertId, Date().timeIntervalSince(lastLocationSent) > 20 else { return }
         lastLocationSent = Date()
         let api = AlertAPI(serverURL: settings.serverURL)
         Task { try? await api.updateLocation(alertId: alertId, location: loc) }

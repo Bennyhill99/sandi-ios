@@ -16,10 +16,7 @@ struct RootView: View {
             EmergencyView()
                 .interactiveDismissDisabled()
         }
-        .tint(.sandiRed)
+        .tint(.sandiMint)
+        .preferredColorScheme(.dark)
     }
-}
-
-extension Color {
-    static let sandiRed = Color(red: 0.85, green: 0.11, blue: 0.18)
 }

@@ -29,6 +29,8 @@ struct BlockedAppsView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(SandiBackground())
         .navigationTitle("Apps to block")
         .familyActivityPicker(isPresented: $showingPicker, selection: $blocker.selection)
     }
