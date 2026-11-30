@@ -5,9 +5,12 @@ struct EmergencyView: View {
     @EnvironmentObject private var emergency: EmergencyCoordinator
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var blocker: AppBlocker
+    @EnvironmentObject private var pins: PINStore
 
     var body: some View {
-        if let active = emergency.active {
+        if emergency.active != nil, emergency.awaitingPIN {
+            PINEntryStep()
+        } else if let active = emergency.active {
             let accent = active.isTest ? Color.sandiMint : Color.sandiAlert
             ZStack {
                 SandiBackground(glow: accent)
@@ -59,7 +62,7 @@ struct EmergencyView: View {
                         Task { await emergency.markSafe() }
                     }
                     .buttonStyle(.sandiPrimary)
-                    Text(active.isTest ? "Face ID or passcode required" : "Face ID or passcode required. Your contacts will be told you're safe.")
+                    Text(requirementText(active))
                         .font(.footnote)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Color.sandiTertiary)
@@ -69,6 +72,11 @@ struct EmergencyView: View {
                 .padding(.bottom, 12)
             }
         }
+    }
+
+    private func requirementText(_ active: EmergencyCoordinator.ActiveEmergency) -> String {
+        let check = pins.hasPIN ? "Face ID and your SANDI PIN required." : "Face ID or passcode required."
+        return active.isTest ? check : check + " Your contacts will be told you're safe."
     }
 
     @ViewBuilder
@@ -97,6 +105,79 @@ private struct StatusLine: View {
                 .frame(width: 24)
                 .foregroundStyle(on ? Color.sandiMint : Color.sandiTertiary)
             Text(text).font(.body.weight(.medium)).foregroundStyle(.white)
+        }
+    }
+}
+
+/// Second step of ending an emergency: the SANDI PIN, after Face ID.
+private struct PINEntryStep: View {
+    @EnvironmentObject private var emergency: EmergencyCoordinator
+    @EnvironmentObject private var pins: PINStore
+    @State private var entry = ""
+    @State private var message: String?
+    @State private var isError = false
+    @State private var lockedUntil: Date?
+    @State private var checking = false
+
+    var body: some View {
+        let accent = emergency.active?.isTest == true ? Color.sandiMint : Color.sandiAlert
+        ZStack {
+            SandiBackground(glow: accent)
+            VStack(spacing: 0) {
+                CharmView(size: 64, tint: accent, pulsing: emergency.active?.alarmOn == true)
+                    .frame(height: 110)
+                Text("Enter your SANDI PIN")
+                    .font(.sandiTitle)
+                    .foregroundStyle(.white)
+                Text(emergency.active?.isTest == true ? "This ends the test." : "This ends the alert and tells your contacts you're safe.")
+                    .font(.sandiBody)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color.sandiSecondary)
+                    .padding(.top, 10)
+                Spacer(minLength: 24)
+                PINPad(entry: $entry, message: message, isError: isError,
+                       disabled: checking || lockedUntil != nil, onComplete: submit)
+                Spacer(minLength: 12)
+                Button("Cancel") { emergency.cancelPIN() }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.sandiSecondary)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 24)
+        }
+        .onAppear {
+            if let until = pins.lockedUntil, until > Date() { lock(until) }
+        }
+    }
+
+    private func submit(_ pin: String) {
+        checking = true
+        isError = false
+        Task {
+            let result = await emergency.submitPIN(pin)
+            try? await Task.sleep(for: .milliseconds(200))
+            checking = false
+            entry = ""
+            switch result {
+            case .correct: break
+            case .wrong(let left):
+                message = "Wrong PIN. \(left) \(left == 1 ? "try" : "tries") left."
+                isError = true
+            case .locked(let until):
+                isError = true
+                lock(until)
+            }
+        }
+    }
+
+    private func lock(_ until: Date) {
+        lockedUntil = until
+        message = "Too many wrong tries. Try again at \(until.formatted(date: .omitted, time: .standard))."
+        Task {
+            try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))
+            lockedUntil = nil
+            isError = false
+            message = "Try again."
         }
     }
 }

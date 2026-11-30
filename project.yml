@@ -47,6 +47,9 @@ targets:
       - path: SANDITests
     dependencies:
       - target: SANDI
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SANDI:
     build:

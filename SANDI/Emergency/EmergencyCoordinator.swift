@@ -21,16 +21,20 @@ final class EmergencyCoordinator: ObservableObject {
 
     @Published private(set) var active: ActiveEmergency?
     @Published private(set) var lastSafeReport: [AlertAPI.Delivery] = []
+    /// Face ID passed; the SANDI PIN is needed next to end the emergency.
+    @Published private(set) var awaitingPIN = false
 
     private let settings: AppSettings
+    private let pins: PINStore
     private let blocker: AppBlocker
     private let location: LocationService
     private let audio = AudioController()
     private var lastLocationSent = Date.distantPast
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-    init(settings: AppSettings, blocker: AppBlocker, location: LocationService) {
+    init(settings: AppSettings, pins: PINStore, blocker: AppBlocker, location: LocationService) {
         self.settings = settings
+        self.pins = pins
         self.blocker = blocker
         self.location = location
         location.onUpdate = { [weak self] loc in
@@ -51,6 +55,7 @@ final class EmergencyCoordinator: ObservableObject {
         guard active == nil else { return }
         beginBackgroundTime()
         active = ActiveEmergency(isTest: test)
+        awaitingPIN = false
 
         if settings.sirenEnabled {
             audio.startAlarm(recording: settings.recordingEnabled && !test)
@@ -74,11 +79,34 @@ final class EmergencyCoordinator: ObservableObject {
         active?.alarmOn = false
     }
 
-    /// Asks for Face ID / passcode, then ends the emergency and tells contacts the user is safe.
+    /// Step 1 of ending an emergency: Face ID (or the phone passcode if Face ID isn't available).
+    /// Then the SANDI PIN is asked for. Without a PIN set up, Face ID alone ends it.
     func markSafe() async {
-        guard let current = active else { return }
+        guard active != nil, !awaitingPIN else { return }
         guard await authenticateOwner() else { return }
+        if pins.hasPIN {
+            awaitingPIN = true
+        } else {
+            await endEmergency()
+        }
+    }
 
+    /// Step 2: the SANDI PIN. Ends the emergency when it's right.
+    func submitPIN(_ pin: String) async -> PINStore.Result {
+        guard active != nil, awaitingPIN else { return .wrong(attemptsLeft: 0) }
+        let result = pins.verify(pin)
+        if result == .correct { await endEmergency() }
+        return result
+    }
+
+    /// Back out of the PIN step (Face ID will be asked again next time).
+    func cancelPIN() {
+        awaitingPIN = false
+    }
+
+    private func endEmergency() async {
+        guard let current = active else { return }
+        awaitingPIN = false
         audio.stopAlarm()
         audio.stopRecording()
         location.stop()

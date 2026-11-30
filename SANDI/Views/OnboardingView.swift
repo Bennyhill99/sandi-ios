@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// First-run setup, following the Lovable designs:
-/// Welcome -> Link your charm -> Emergency contacts -> What to activate -> Activated.
+/// Welcome -> Link your charm -> Emergency contacts -> SANDI PIN -> What to activate -> Activated.
 struct OnboardingView: View {
-    enum Step { case welcome, link, contacts, features, done }
+    enum Step { case welcome, link, contacts, pin, features, done }
 
     @EnvironmentObject private var settings: AppSettings
     @State private var step: Step = .welcome
@@ -15,7 +15,8 @@ struct OnboardingView: View {
                 switch step {
                 case .welcome: WelcomeStep { go(.link) }
                 case .link: LinkCharmStep { go(.contacts) }
-                case .contacts: ContactsStep { go(.features) }
+                case .contacts: ContactsStep { go(.pin) }
+                case .pin: PINStep { go(.features) }
                 case .features: FeaturesStep { go(.done) }
                 case .done: ActivatedStep { settings.hasOnboarded = true }
                 }
@@ -238,6 +239,31 @@ private struct ContactsStep: View {
     }
 }
 
+// MARK: - SANDI PIN (not in the Lovable set; styled to match)
+
+private struct PINStep: View {
+    @EnvironmentObject private var pins: PINStore
+    let next: () -> Void
+    @State private var hadPIN = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SetupProgressHeader(step: 3)
+            PINSetupFlow(done: next)
+                .padding(.top, 36)
+            if hadPIN {
+                Button("Keep my current PIN", action: next)
+                    .font(.footnote)
+                    .foregroundStyle(Color.sandiTertiary)
+                    .padding(.top, 8)
+            }
+        }
+        .onAppear { hadPIN = pins.hasPIN }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 12)
+    }
+}
+
 // MARK: - What to activate
 
 private struct FeaturesStep: View {
@@ -249,7 +275,7 @@ private struct FeaturesStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SetupProgressHeader(step: 3)
+            SetupProgressHeader(step: 4)
             SandiHeading(title: "Now let’s get you set up",
                          subtitle: "What do you want to activate with your SANDI Charm?")
                 .padding(.top, 36)
@@ -315,7 +341,7 @@ private struct ActivatedStep: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SetupProgressHeader(step: 3)
+            SetupProgressHeader(step: 4)
             Spacer()
             CharmView(size: 200)
             Label("Setup complete", systemImage: "checkmark")

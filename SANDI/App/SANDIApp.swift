@@ -9,6 +9,7 @@ struct SANDIApp: App {
             RootView()
                 .environmentObject(model)
                 .environmentObject(model.settings)
+                .environmentObject(model.pins)
                 .environmentObject(model.dongle)
                 .environmentObject(model.blocker)
                 .environmentObject(model.emergency)
@@ -21,13 +22,14 @@ struct SANDIApp: App {
 @MainActor
 final class AppModel: ObservableObject {
     let settings = AppSettings()
+    let pins = PINStore()
     let dongle = DongleManager()
     let blocker = AppBlocker()
     let location = LocationService()
     let emergency: EmergencyCoordinator
 
     init() {
-        emergency = EmergencyCoordinator(settings: settings, blocker: blocker, location: location)
+        emergency = EmergencyCoordinator(settings: settings, pins: pins, blocker: blocker, location: location)
         dongle.onMessage = { [weak self] message in
             Task { @MainActor in self?.emergency.handle(message) }
         }

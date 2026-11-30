@@ -126,12 +126,13 @@ struct CharmView: View {
 
 /// Small charm plus a three-segment progress bar, as at the top of each setup step.
 struct SetupProgressHeader: View {
-    let step: Int  // 1...3
+    let step: Int  // 1...total
+    var total = 4
     var body: some View {
         HStack(spacing: 12) {
             CharmView(size: 30)
                 .frame(width: 44, height: 44)
-            ForEach(1...3, id: \.self) { i in
+            ForEach(1...total, id: \.self) { i in
                 Capsule()
                     .fill(i <= step ? Color.sandiMint : Color.white.opacity(0.12))
                     .frame(height: 6)

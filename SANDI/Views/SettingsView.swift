@@ -1,7 +1,9 @@
+import LocalAuthentication
 import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var pins: PINStore
     @AppStorage("sandi.showDeveloper") private var showDeveloper = true
     @State private var micGranted = false
 
@@ -9,6 +11,14 @@ struct SettingsView: View {
         Form {
             Section("Your name") {
                 TextField("Name", text: $settings.userName)
+            }
+
+            Section {
+                NavigationLink(pins.hasPIN ? "Change SANDI PIN" : "Set up SANDI PIN") { ChangePINView() }
+            } header: {
+                Text("Security")
+            } footer: {
+                Text("After Face ID, your SANDI PIN is needed to turn off an alert. It's separate from your phone's passcode.")
             }
 
             Section {
@@ -35,7 +45,19 @@ struct SettingsView: View {
 
             Section {
                 Toggle("Show charm simulator", isOn: $showDeveloper)
-                Button("Run setup again") { settings.hasOnboarded = false }
+                Button("Run setup again") {
+                    Task {
+                        // Setup lets you choose a new PIN, so it needs the phone's owner.
+                        let context = LAContext()
+                        var error: NSError?
+                        if !context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
+                            settings.hasOnboarded = false
+                        } else if (try? await context.evaluatePolicy(.deviceOwnerAuthentication,
+                                                                    localizedReason: "Confirm it's you to run setup again")) == true {
+                            settings.hasOnboarded = false
+                        }
+                    }
+                }
             } header: {
                 Text("Demo")
             }

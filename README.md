@@ -7,7 +7,8 @@ When the dongle is pressed, SANDI:
 - texts the user's emergency contacts a live location link,
 - blocks the apps the user chose (e.g. banking) using Screen Time,
 - optionally records audio,
-- shows a full-screen SANDI lock screen that only the owner can dismiss (Face ID or passcode),
+- shows a full-screen SANDI lock screen that only the owner can dismiss (Face ID, then the SANDI PIN
+  chosen during setup, which is separate from the phone passcode),
   which then sends an "I'm safe" message.
 
 This is the demo build. The dongle is simulated, and texts are only sent when an alert server is configured.
