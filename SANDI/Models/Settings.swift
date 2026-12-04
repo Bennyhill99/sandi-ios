@@ -58,6 +58,23 @@ final class AppSettings: ObservableObject {
             .flatMap { try? JSONDecoder().decode([EmergencyContact].self, from: $0) } ?? []
     }
 
+    /// Puts every setting back to how a new install starts (for testing setup again).
+    /// Clears every "sandi." key, which includes the linked charm and chosen apps.
+    func resetAll() {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("sandi.") {
+            defaults.removeObject(forKey: key)
+        }
+        userName = ""
+        contacts = []
+        recordingEnabled = false
+        serverURL = ""
+        sirenEnabled = true
+        lockEnabled = true
+        messageContactsEnabled = true
+        shareLocationEnabled = true
+        hasOnboarded = false
+    }
+
     private func save<T: Encodable>(_ value: T, _ key: String) {
         defaults.set(try? JSONEncoder().encode(value), forKey: key)
     }

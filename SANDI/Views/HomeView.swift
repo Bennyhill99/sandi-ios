@@ -4,7 +4,6 @@ struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var dongle: DongleManager
-    @EnvironmentObject private var blocker: AppBlocker
     @EnvironmentObject private var emergency: EmergencyCoordinator
 
     @AppStorage("sandi.showDeveloper") private var showDeveloper = true
@@ -15,42 +14,42 @@ struct HomeView: View {
                 SandiBackground()
                 ScrollView {
                     VStack(spacing: 14) {
-                        HStack {
-                            SandiLogo(markSize: 30, showWordmark: false)
-                            Text("SANDI")
-                                .font(.system(size: 20, weight: .light))
-                                .tracking(6)
-                            Spacer()
-                            NavigationLink { SettingsView() } label: {
-                                Image(systemName: "gearshape")
-                                    .font(.title3)
-                                    .foregroundStyle(Color.sandiSecondary)
+                        ZStack {
+                            SandiLogo(markSize: 34)
+                            HStack {
+                                Spacer()
+                                NavigationLink { SettingsView() } label: {
+                                    Image(systemName: "gearshape.fill")
+                                        .font(.system(size: 22, weight: .medium))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 48, height: 48)
+                                        .background(Color.white.opacity(0.1), in: Circle())
+                                        .overlay(Circle().stroke(Color.sandiCardBorder))
+                                }
+                                .accessibilityLabel("Settings")
                             }
                         }
                         .padding(.bottom, 8)
 
                         CharmStatus()
-                            .padding(.vertical, 12)
+                            .padding(.bottom, 12)
+
+                        NavigationLink { ActivationSettingsView() } label: {
+                            RowCard(icon: "slider.horizontal.3", title: "What your charm activates",
+                                    detail: ActivationOptions.summary(settings))
+                        }
+                        NavigationLink { ContactsView() } label: {
+                            RowCard(icon: "person.2.fill", title: "Emergency contacts",
+                                    detail: contactsSummary)
+                        }
+                        RowCard(icon: batteryIcon, title: "Battery", detail: batteryText, showChevron: false)
 
                         Button("Run a test alert") { emergency.trigger(test: true) }
                             .buttonStyle(.sandiPrimary)
+                            .padding(.top, 12)
                         Text("Runs the alarm and lock screen without contacting anyone")
                             .font(.footnote)
                             .foregroundStyle(Color.sandiTertiary)
-                            .padding(.bottom, 12)
-
-                        NavigationLink { ContactsView() } label: {
-                            RowCard(icon: "person.2.fill", title: "Emergency contacts",
-                                    detail: "\(settings.contacts.count) in your trusted circle")
-                        }
-                        NavigationLink { ActivationSettingsView() } label: {
-                            RowCard(icon: "slider.horizontal.3", title: "What your charm activates",
-                                    detail: activationSummary)
-                        }
-                        NavigationLink { BlockedAppsView() } label: {
-                            RowCard(icon: "lock.app.dashed", title: "Apps to block",
-                                    detail: blocker.isAuthorized ? "\(blocker.pickedCount) chosen" : "Needs Screen Time access")
-                        }
 
                         if !emergency.lastSafeReport.isEmpty {
                             SandiCard {
@@ -75,60 +74,73 @@ struct HomeView: View {
         }
     }
 
-    private var activationSummary: String {
-        var parts: [String] = []
-        if settings.sirenEnabled { parts.append("siren") }
-        if settings.lockEnabled { parts.append("lock") }
-        if settings.messageContactsEnabled { parts.append("message") }
-        if settings.shareLocationEnabled { parts.append("location") }
-        if settings.recordingEnabled { parts.append("record") }
-        return parts.isEmpty ? "Nothing turned on" : parts.joined(separator: " · ").capitalizedFirst
+    private var contactsSummary: String {
+        switch settings.contacts.count {
+        case 0: "No contacts selected yet"
+        case 1: "1 contact selected"
+        case let n: "\(n) contacts selected"
+        }
+    }
+
+    private var batteryText: String {
+        guard let battery = dongle.battery else {
+            return dongle.isPaired ? "Battery level not known yet" : "Link your charm to see its battery"
+        }
+        return battery < 25
+            ? "Your charm's battery is low (\(battery)%)"
+            : "Your charm has a healthy battery"
+    }
+
+    private var batteryIcon: String {
+        guard let battery = dongle.battery else { return "battery.50" }
+        return battery < 25 ? "battery.25" : "battery.100"
     }
 }
 
-private extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
-
-/// Big charm with connection status underneath.
+/// Welcome line, a small charm and whether it's linked.
 private struct CharmStatus: View {
+    @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var dongle: DongleManager
 
     var body: some View {
-        VStack(spacing: 18) {
-            CharmView(size: 170, tint: connected ? Color(red: 0.47, green: 0.55, blue: 0.52) : Color(white: 0.35))
-                .padding(.vertical, 30)
-            HStack(spacing: 8) {
-                Circle().fill(connected ? Color.sandiMint : Color.orange).frame(width: 8, height: 8)
-                Text(statusText).font(.sandiCardTitle)
-            }
+        VStack(spacing: 10) {
+            Text(welcome)
+                .font(.sandiTitle)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 16) {
-                if let battery = dongle.battery {
-                    Label("\(battery)%", systemImage: battery < 25 ? "battery.25" : "battery.75")
-                        .foregroundStyle(battery < 25 ? AnyShapeStyle(Color.orange) : AnyShapeStyle(Color.sandiSecondary))
+                CharmView(size: 56, pulsing: dongle.status == .searching, dimmed: !dongle.isPaired)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headline).font(.sandiCardTitle).foregroundStyle(.white)
+                    HStack(spacing: 6) {
+                        Circle().fill(connected ? Color.sandiMint : Color.orange).frame(width: 8, height: 8)
+                        Text(statusText).font(.subheadline).foregroundStyle(Color.sandiSecondary)
+                    }
+                    if !dongle.isPaired && dongle.status != .searching {
+                        Button("Link your charm") { dongle.startPairing() }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.sandiMint)
+                    }
                 }
-                if let heard = dongle.lastHeard {
-                    Text("Heard \(heard.formatted(.relative(presentation: .named)))")
-                        .foregroundStyle(Color.sandiSecondary)
-                }
+                Spacer()
             }
-            .font(.footnote)
             if let error = dongle.lastError {
                 Text(error).font(.caption).foregroundStyle(.orange)
-            }
-            if dongle.isPaired {
-                Button("Forget charm") { dongle.forget() }
-                    .font(.footnote)
-                    .foregroundStyle(Color.sandiTertiary)
-            } else if dongle.status != .searching {
-                Button("Link your charm") { dongle.startPairing() }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.sandiMint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
+    private var welcome: String {
+        let first = settings.userName.split(separator: " ").first.map(String.init) ?? ""
+        return first.isEmpty ? "Welcome" : "Welcome \(first)"
+    }
+
     private var connected: Bool { dongle.status == .connected }
+
+    private var headline: String {
+        dongle.isPaired ? "Your charm is linked" : "Your charm isn't linked"
+    }
 
     private var statusText: String {
         switch dongle.status {
@@ -147,6 +159,7 @@ struct RowCard: View {
     let icon: String
     let title: String
     let detail: String
+    var showChevron = true
 
     var body: some View {
         SandiCard {
@@ -157,7 +170,9 @@ struct RowCard: View {
                     Text(detail).font(.subheadline).foregroundStyle(Color.sandiSecondary)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Color.sandiTertiary)
+                if showChevron {
+                    Image(systemName: "chevron.right").foregroundStyle(Color.sandiTertiary)
+                }
             }
         }
     }
@@ -188,38 +203,5 @@ private struct SimulatorCard: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .overlay(Capsule().stroke(color.opacity(0.5)))
-    }
-}
-
-/// The same toggles as setup, for changing later.
-struct ActivationSettingsView: View {
-    @EnvironmentObject private var settings: AppSettings
-
-    var body: some View {
-        ZStack {
-            SandiBackground()
-            ScrollView {
-                VStack(spacing: 14) {
-                    SandiHeading(title: "What your charm activates", subtitle: nil)
-                        .padding(.bottom, 14)
-                    FeatureToggleCard(icon: "light.beacon.max", title: "Loud siren alarm",
-                                      subtitle: "A loud siren sounds from your phone to draw attention.",
-                                      isOn: $settings.sirenEnabled)
-                    FeatureToggleCard(icon: "lock", title: "Lock my phone",
-                                      subtitle: "SANDI locks the screen and blocks your banking apps.",
-                                      isOn: $settings.lockEnabled)
-                    FeatureToggleCard(icon: "message", title: "Message my emergency contacts",
-                                      subtitle: "Sends an alert to your trusted circle.",
-                                      isOn: $settings.messageContactsEnabled)
-                    FeatureToggleCard(icon: "mappin.and.ellipse", title: "Share my location",
-                                      subtitle: "Your phone and charm stream their live position to your trusted circle.",
-                                      isOn: $settings.shareLocationEnabled)
-                    FeatureToggleCard(icon: "waveform", title: "Record audio",
-                                      subtitle: "Records what's happening, saved on this phone only.",
-                                      isOn: $settings.recordingEnabled)
-                }
-                .padding(24)
-            }
-        }
     }
 }

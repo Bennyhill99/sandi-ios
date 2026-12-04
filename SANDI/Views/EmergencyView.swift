@@ -75,7 +75,7 @@ struct EmergencyView: View {
     }
 
     private func requirementText(_ active: EmergencyCoordinator.ActiveEmergency) -> String {
-        let check = pins.hasPIN ? "Face ID and your SANDI PIN required." : "Face ID or passcode required."
+        let check = pins.hasPIN ? "Face ID and your SANDI SAFE CODE required." : "Face ID or passcode required."
         return active.isTest ? check : check + " Your contacts will be told you're safe."
     }
 
@@ -126,7 +126,7 @@ private struct PINEntryStep: View {
             VStack(spacing: 0) {
                 CharmView(size: 64, tint: accent, pulsing: emergency.active?.alarmOn == true)
                     .frame(height: 110)
-                Text("Enter your SANDI PIN")
+                Text("Enter your SANDI SAFE CODE")
                     .font(.sandiTitle)
                     .foregroundStyle(.white)
                 Text(emergency.active?.isTest == true ? "This ends the test." : "This ends the alert and tells your contacts you're safe.")
@@ -161,7 +161,7 @@ private struct PINEntryStep: View {
             switch result {
             case .correct: break
             case .wrong(let left):
-                message = "Wrong PIN. \(left) \(left == 1 ? "try" : "tries") left."
+                message = "Wrong code. \(left) \(left == 1 ? "try" : "tries") left."
                 isError = true
             case .locked(let until):
                 isError = true

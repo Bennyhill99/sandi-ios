@@ -8,7 +8,7 @@ struct BlockedAppsView: View {
     var body: some View {
         List {
             Section {
-                Text("Choose your banking and payment apps. In an emergency SANDI blocks them until you unlock SANDI with Face ID or your passcode.")
+                Text("The SANDI SAFE screen covers SANDI, but iOS lets someone swipe away to other apps. Choose your banking and payment apps and SANDI blocks them too, until you unlock with Face ID and your SANDI SAFE CODE.")
                     .foregroundStyle(.secondary)
             }
             if blocker.isAuthorized {
@@ -31,7 +31,7 @@ struct BlockedAppsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(SandiBackground())
-        .navigationTitle("Apps to block")
+        .navigationTitle("Banking apps")
         .familyActivityPicker(isPresented: $showingPicker, selection: $blocker.selection)
     }
 }

@@ -13,8 +13,10 @@ enum PhoneContactPicker {
         let picker = CNContactPickerViewController()
         picker.displayedPropertyKeys = [CNContactPhoneNumbersKey]
         picker.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")
-        // One number: picking the contact is enough. Several: the user picks which number.
-        picker.predicateForSelectionOfContact = NSPredicate(format: "phoneNumbers.@count == 1")
+        // Tapping a contact adds them straight away, using their mobile number.
+        // (Before, contacts with several numbers opened their card and needed the number
+        // itself tapped, which testers didn't find.)
+        picker.predicateForSelectionOfContact = NSPredicate(value: true)
         let d = Delegate(onPick: onPick)
         delegate = d
         picker.delegate = d
@@ -35,13 +37,22 @@ enum PhoneContactPicker {
         init(onPick: @escaping (EmergencyContact) -> Void) { self.onPick = onPick }
 
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
-            guard let number = contact.phoneNumbers.first?.value.stringValue else { return }
+            guard let number = Self.bestNumber(for: contact) else { return }
             deliver(contact, number)
         }
 
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
             guard let number = (contactProperty.value as? CNPhoneNumber)?.stringValue else { return }
             deliver(contactProperty.contact, number)
+        }
+
+        /// Prefer a mobile number, since alerts are sent as texts.
+        static func bestNumber(for contact: CNContact) -> String? {
+            let numbers = contact.phoneNumbers
+            let mobileLabels = [CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone]
+            let mobile = numbers.first { mobileLabels.contains($0.label ?? "") }
+                ?? numbers.first { EmergencyContact.normalise($0.value.stringValue).hasPrefix("+447") }
+            return (mobile ?? numbers.first)?.value.stringValue
         }
 
         private func deliver(_ contact: CNContact, _ number: String) {
