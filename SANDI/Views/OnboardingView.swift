@@ -86,14 +86,17 @@ private struct LinkCharmStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Scrolls on smaller phones so the buttons below always stay on screen.
+            ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
             SetupProgressHeader(step: 1)
             SandiHeading(title: "We first need to\nlink your device",
                          subtitle: "Hold your SANDI Charm nearby — this only takes a moment.")
                 .padding(.top, 36)
 
-            CharmView(size: 180, pulsing: started && !connected)
+            CharmView(size: 140, pulsing: started && !connected)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 36)
+                .padding(.vertical, 24)
 
             VStack(spacing: 14) {
                 stepCard("Wake your charm",
@@ -107,7 +110,11 @@ private struct LinkCharmStep: View {
                          state: connected ? .done : (started && !bluetoothBlocked ? .active : .pending))
             }
 
-            Spacer(minLength: 20)
+            }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+
+            Spacer(minLength: 12)
 
             if connected {
                 Button("Continue", action: next).buttonStyle(.sandiPrimary)
