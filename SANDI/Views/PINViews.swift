@@ -136,7 +136,7 @@ struct PINSetupFlow: View {
     private var title: String {
         switch stage {
         case .current: "Enter your current SANDI SAFE CODE"
-        case .choose: "Create your SANDI SAFE CODE"
+        case .choose: "Choose a SANDI SAFE CODE"
         case .confirm: "Enter it again"
         }
     }
@@ -144,7 +144,7 @@ struct PINSetupFlow: View {
     private var subtitle: String {
         switch stage {
         case .current: "To change your code, first confirm the one you have now."
-        case .choose: "Six digits. When SANDI locks your phone, you'll need Face ID and this code to unlock it. Make it different from your phone's passcode."
+        case .choose: "Six digits. After Face ID or your phone passcode, you'll need it to turn off an alert, so make it memorable. Use a different code from your phone's passcode."
         case .confirm: "Type the same six digits to confirm."
         }
     }

@@ -199,7 +199,7 @@ private struct SelfieRemoteCard: View {
                     Circle().fill(remote.isListening ? Color.sandiMint : Color.orange).frame(width: 8, height: 8)
                     Text(remote.isListening ? "Selfie remote ready" : "Selfie remote paused").font(.sandiCardTitle)
                 }
-                Text("Keep SANDI open. Press once to test, twice quickly for an emergency.")
+                Text("Keep SANDI open. Press once to test, twice quickly for an emergency. During an alert, press twice to cancel it.")
                     .font(.footnote).foregroundStyle(Color.sandiSecondary)
                 if let press = remote.lastPress {
                     Text("Last press \(press.formatted(.relative(presentation: .named)))")

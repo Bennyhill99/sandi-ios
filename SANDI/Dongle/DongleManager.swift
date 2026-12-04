@@ -66,6 +66,14 @@ final class DongleManager: NSObject, ObservableObject {
         status = .notPaired
     }
 
+    /// Shows iOS's own "Turn on Bluetooth" alert, which has a Settings button.
+    /// Apps aren't allowed to open the Bluetooth settings page directly.
+    func promptToTurnOnBluetooth() {
+        powerPrompt = CBCentralManager(delegate: nil, queue: .main,
+                                       options: [CBCentralManagerOptionShowPowerAlertKey: true])
+    }
+    private var powerPrompt: CBCentralManager?
+
     func forget() {
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
         peripheral = nil

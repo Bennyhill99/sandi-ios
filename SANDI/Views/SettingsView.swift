@@ -82,7 +82,7 @@ struct SettingsView: View {
             } header: {
                 Text("Demo charm")
             } footer: {
-                Text("Pair a Bluetooth selfie remote in iOS Settings > Bluetooth first. While SANDI is open on screen, press the remote once to run a test alert, or twice quickly for an emergency. It doesn't work with the phone locked, and your phone's volume up button counts as a press too.")
+                Text("Pair a Bluetooth selfie remote in iOS Settings > Bluetooth first. While SANDI is open on screen, press the remote once to run a test alert, or twice quickly for an emergency. During an alert, press twice to cancel it (not in the first 5 seconds). It doesn't work with the phone locked, and your phone's volume up button counts as a press too.")
             }
 
             Section {

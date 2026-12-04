@@ -47,9 +47,14 @@ final class EmergencyCoordinator: ObservableObject {
         case .panic: trigger(test: false)
         case .test: trigger(test: true)
         case .cancel:
-            // Triple click on the charm. With no alert running, treat it as a call for help:
-            // someone in danger may press several times, and must never get nothing.
-            if active == nil { trigger(test: false) } else { silenceAlarm() }
+            // Cancel uses the same gesture that raised the alert (a double click on the demo
+            // clicker) and ends the alert completely, as Andy chose on 2026-12-04.
+            // With no alert running, treat it as a call for help: someone in danger may press
+            // several times, and must never get nothing.
+            guard let current = active else { trigger(test: false); return }
+            // Presses in the first few seconds are the panic that started it, not a cancel.
+            guard Date().timeIntervalSince(current.startedAt) > Self.cancelGrace else { return }
+            Task { await endEmergency() }
         case .heartbeat: break
         }
     }
@@ -76,7 +81,9 @@ final class EmergencyCoordinator: ObservableObject {
         if settings.messageContactsEnabled { Task { await sendAlert() } }
     }
 
-    /// Charm "cancel" (triple click) only silences the siren. Ending the emergency needs the owner.
+    /// Charm presses this soon after an alert starts can't cancel it.
+    static let cancelGrace: TimeInterval = 5
+
     func silenceAlarm() {
         audio.stopAlarm()
         active?.alarmOn = false
