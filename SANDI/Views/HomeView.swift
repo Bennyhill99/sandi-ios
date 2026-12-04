@@ -84,6 +84,8 @@ struct HomeView: View {
     }
 
     private var batteryText: String {
+        // Demo: a selfie remote can't report its battery, so show what a healthy charm looks like.
+        if settings.selfieRemoteEnabled && dongle.battery == nil { return "Your charm has a healthy battery" }
         guard let battery = dongle.battery else {
             return dongle.isPaired ? "Battery level not known yet" : "Link your charm to see its battery"
         }
@@ -93,6 +95,7 @@ struct HomeView: View {
     }
 
     private var batteryIcon: String {
+        if settings.selfieRemoteEnabled && dongle.battery == nil { return "battery.100" }
         guard let battery = dongle.battery else { return "battery.50" }
         return battery < 25 ? "battery.25" : "battery.100"
     }
@@ -102,22 +105,25 @@ struct HomeView: View {
 private struct CharmStatus: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var dongle: DongleManager
+    @EnvironmentObject private var remote: SelfieRemoteListener
 
     var body: some View {
         VStack(spacing: 10) {
             Text(welcome)
                 .font(.sandiTitle)
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.bottom, 6)
             HStack(spacing: 16) {
-                CharmView(size: 56, pulsing: dongle.status == .searching, dimmed: !dongle.isPaired)
+                CharmView(size: 56, pulsing: dongle.status == .searching, dimmed: !linked)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(headline).font(.sandiCardTitle).foregroundStyle(.white)
                     HStack(spacing: 6) {
                         Circle().fill(connected ? Color.sandiMint : Color.orange).frame(width: 8, height: 8)
                         Text(statusText).font(.subheadline).foregroundStyle(Color.sandiSecondary)
                     }
-                    if !dongle.isPaired && dongle.status != .searching {
+                    if !linked && dongle.status != .searching {
                         Button("Link your charm") { dongle.startPairing() }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.sandiMint)
@@ -137,13 +143,17 @@ private struct CharmStatus: View {
         return first.isEmpty ? "Welcome" : "Welcome \(first)"
     }
 
-    private var connected: Bool { dongle.status == .connected }
+    /// In selfie-remote demo mode the remote stands in for the charm, so show it as linked.
+    private var usingRemote: Bool { settings.selfieRemoteEnabled && !dongle.isPaired }
+    private var linked: Bool { dongle.isPaired || settings.selfieRemoteEnabled }
+    private var connected: Bool { usingRemote ? remote.isListening : dongle.status == .connected }
 
     private var headline: String {
-        dongle.isPaired ? "Your charm is linked" : "Your charm isn't linked"
+        linked ? "Your charm is linked" : "Your charm isn't linked"
     }
 
     private var statusText: String {
+        if usingRemote { return remote.isListening ? "Armed and ready" : "Open SANDI to arm your charm" }
         switch dongle.status {
         case .bluetoothOff: "Bluetooth is off"
         case .unauthorized: "Allow Bluetooth in Settings"
