@@ -154,7 +154,7 @@ private struct CharmStatus: View {
 
     private var statusText: String {
         if usingRemote { return remote.isListening ? "Armed and ready" : "Open SANDI to arm your charm" }
-        switch dongle.status {
+        return switch dongle.status {
         case .bluetoothOff: "Bluetooth is off"
         case .unauthorized: "Allow Bluetooth in Settings"
         case .notPaired: "No charm linked"
