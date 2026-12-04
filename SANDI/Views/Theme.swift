@@ -54,83 +54,66 @@ extension ButtonStyle where Self == SandiPrimaryButtonStyle {
     static var sandiPrimary: SandiPrimaryButtonStyle { SandiPrimaryButtonStyle() }
 }
 
-/// The SANDI mark: two open arcs, each the other rotated half a turn.
-struct SandiLogoMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = min(rect.width, rect.height)
-        let r = s * 0.34
-        var path = Path()
-        func arc(cx: CGFloat, cy: CGFloat, from a0: Double, to a1: Double) {
-            let steps = 60
-            for i in 0...steps {
-                let a = (a0 + (a1 - a0) * Double(i) / Double(steps)) * .pi / 180
-                let p = CGPoint(x: rect.minX + cx + r * cos(a), y: rect.minY + cy + r * sin(a))
-                if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
-            }
-        }
-        arc(cx: s * 0.42, cy: s * 0.56, from: 30, to: 300)
-        arc(cx: s * 0.58, cy: s * 0.44, from: 210, to: 480)
-        return path
-    }
-}
-
+/// The SANDI logo from the brand files: the stacked logo (symbol over the wordmark),
+/// or the symbol on its own.
 struct SandiLogo: View {
     var markSize: CGFloat = 96
     var showWordmark = true
 
     var body: some View {
-        VStack(spacing: markSize * 0.35) {
-            SandiLogoMark()
-                .stroke(.white, style: StrokeStyle(lineWidth: markSize * 0.045, lineCap: .round))
-                .frame(width: markSize, height: markSize)
-            if showWordmark {
-                Text("SANDI")
-                    .font(.system(size: markSize * 0.62, weight: .ultraLight))
-                    .tracking(markSize * 0.2)
-                    .foregroundStyle(.white)
-            }
-        }
+        Image(showWordmark ? "SandiLogoStacked" : "SandiMark")
+            .resizable()
+            .scaledToFit()
+            .frame(height: showWordmark ? markSize * 1.6 : markSize * 0.8)
+            .accessibilityLabel("SANDI")
     }
 }
 
-/// The sage sphere that stands for the user's SANDI charm.
+/// The round SANDI symbol that stands for the user's charm, with a soft glow that
+/// can pulse. White when linked, grey when not.
 struct CharmView: View {
     var size: CGFloat = 220
-    var tint: Color = Color(red: 0.47, green: 0.55, blue: 0.52)
+    var tint: Color = .sandiMint
     var pulsing = false
+    var dimmed = false
     @State private var pulse = false
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(tint.opacity(0.12))
-                .frame(width: size * 1.5, height: size * 1.5)
+                .fill(tint.opacity(dimmed ? 0.05 : 0.12))
+                .frame(width: size * 1.35, height: size * 1.35)
                 .scaleEffect(pulsing && pulse ? 1.12 : 1)
-                .opacity(pulsing && pulse ? 0.5 : 1)
+                .opacity(pulsing && pulse ? 0.45 : 1)
             Circle()
-                .fill(RadialGradient(colors: [tint.blended(with: .white, by: 0.25), tint.blended(with: .black, by: 0.35)],
-                                     center: .topLeading, startRadius: size * 0.1, endRadius: size * 1.1))
-                .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 1))
+                .fill(RadialGradient(colors: [tint.opacity(dimmed ? 0.06 : 0.18), .black.opacity(0.6)],
+                                     center: .center, startRadius: 0, endRadius: size * 0.6))
                 .frame(width: size, height: size)
-                .shadow(color: tint.opacity(0.4), radius: size * 0.15)
-            SandiLogoMark()
-                .stroke(.black, style: StrokeStyle(lineWidth: max(1.5, size * 0.016), lineCap: .round))
-                .frame(width: size * 0.42, height: size * 0.42)
+                .shadow(color: tint.opacity(dimmed ? 0 : 0.35), radius: size * 0.12)
+            Image(dimmed ? "SandiRoundGrey" : "SandiRoundWhite")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
         }
-        .onAppear {
-            guard pulsing else { return }
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
-        }
+        .frame(width: size * 1.35, height: size * 1.35)
+        .accessibilityHidden(true)
+        .onAppear { startPulse() }
+        .onChange(of: pulsing) { _, _ in startPulse() }
+    }
+
+    private func startPulse() {
+        guard pulsing else { pulse = false; return }
+        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
     }
 }
 
 /// Small charm plus a three-segment progress bar, as at the top of each setup step.
 struct SetupProgressHeader: View {
     let step: Int  // 1...total
-    var total = 4
+    var total = 5
     var body: some View {
         HStack(spacing: 12) {
-            CharmView(size: 30)
+            CharmView(size: 32)
                 .frame(width: 44, height: 44)
             ForEach(1...total, id: \.self) { i in
                 Capsule()

@@ -19,6 +19,8 @@ final class SelfieRemoteListener: ObservableObject {
         case restoreVolume
         /// An emergency started: turn the volume right up for the alarm.
         case alarm
+        /// Leave the volume where it is (e.g. the siren was just silenced).
+        case keepVolume
     }
 
     /// What a burst of presses means: one press runs a test, two or more start a panic.
@@ -36,7 +38,12 @@ final class SelfieRemoteListener: ObservableObject {
     /// Called once a burst of presses has finished, with the number of presses.
     var onPresses: ((Int) -> Void)?
 
-    private static let restingVolume: Float = 0.5
+    private static let normalRestingVolume: Float = 0.5
+    /// While the siren sounds, rest just below full volume: at 100% a Volume Up press
+    /// changes nothing, so it couldn't be seen.
+    private static let alarmRestingVolume: Float = 0.94
+    private var duringAlarm = false
+    private var restingVolume: Float { duringAlarm ? Self.alarmRestingVolume : Self.normalRestingVolume }
     /// Presses closer together than this count as one burst.
     private static let burstGap: Duration = .milliseconds(900)
 
@@ -51,15 +58,25 @@ final class SelfieRemoteListener: ObservableObject {
     /// The hidden system volume slider, used to put the volume back after each press.
     func attach(_ slider: UISlider) {
         self.slider = slider
-        if isListening { setVolume(Self.restingVolume) }
+        if isListening { setVolume(restingVolume) }
     }
 
-    func start() {
-        guard !isListening else { return }
-        try? session.setCategory(.ambient, options: [.mixWithOthers])
-        try? session.setActive(true)
+    /// Start listening. `duringAlarm`: an alert is on, so leave its audio setup alone
+    /// and keep the volume near full for the siren.
+    func start(duringAlarm: Bool = false) {
+        if isListening {
+            guard duringAlarm != self.duringAlarm else { return }
+            self.duringAlarm = duringAlarm
+            setVolume(restingVolume)
+            return
+        }
+        self.duringAlarm = duringAlarm
+        if !duringAlarm {
+            try? session.setCategory(.ambient, options: [.mixWithOthers])
+            try? session.setActive(true)
+        }
         if userVolume == nil { userVolume = session.outputVolume }
-        setVolume(Self.restingVolume)
+        setVolume(restingVolume)
         observation = session.observe(\.outputVolume, options: [.old, .new]) { [weak self] _, change in
             guard let old = change.oldValue, let new = change.newValue else { return }
             Task { @MainActor in self?.volumeChanged(from: old, to: new) }
@@ -78,6 +95,8 @@ final class SelfieRemoteListener: ObservableObject {
         switch reason {
         case .alarm:
             setVolume(1.0)
+        case .keepVolume:
+            break
         case .restoreVolume:
             if let userVolume { setVolume(userVolume) }
             userVolume = nil
@@ -93,13 +112,13 @@ final class SelfieRemoteListener: ObservableObject {
         }
         // Remember the level the user picks with Volume Down, so we give that back later.
         guard new > old else {
-            userVolume = new
-            setVolume(Self.restingVolume)
+            if !duringAlarm { userVolume = new }
+            setVolume(restingVolume)
             return
         }
         lastPress = Date()
         pressCount += 1
-        setVolume(Self.restingVolume)
+        setVolume(restingVolume)
         burstTask?.cancel()
         burstTask = Task { [weak self] in
             try? await Task.sleep(for: Self.burstGap)

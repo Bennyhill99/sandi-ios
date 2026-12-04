@@ -125,7 +125,7 @@ struct PINSetupFlow: View {
                     .font(.footnote)
                     .foregroundStyle(Color.sandiTertiary)
             } else if stage == .current {
-                Button("Forgot your PIN?") { Task { await forgot() } }
+                Button("Forgot your code?") { Task { await forgot() } }
                     .font(.footnote)
                     .foregroundStyle(Color.sandiTertiary)
             }
@@ -135,16 +135,16 @@ struct PINSetupFlow: View {
 
     private var title: String {
         switch stage {
-        case .current: "Enter your current PIN"
-        case .choose: "Choose a SANDI PIN"
+        case .current: "Enter your current SANDI SAFE CODE"
+        case .choose: "Choose a SANDI SAFE CODE"
         case .confirm: "Enter it again"
         }
     }
 
     private var subtitle: String {
         switch stage {
-        case .current: "To change your PIN, first confirm the one you have now."
-        case .choose: "Six digits. After Face ID, you'll need it to turn off an alert. Use a different code from your phone's passcode."
+        case .current: "To change your code, first confirm the one you have now."
+        case .choose: "Six digits. After Face ID or your phone passcode, you'll need it to turn off an alert, so make it memorable. Use a different code from your phone's passcode."
         case .confirm: "Type the same six digits to confirm."
         }
     }
@@ -154,19 +154,19 @@ struct PINSetupFlow: View {
         case .current:
             switch pins.verify(pin) {
             case .correct: reset(to: .choose, message: nil)
-            case .wrong(let left): fail("Wrong PIN. \(left) \(left == 1 ? "try" : "tries") left.")
+            case .wrong(let left): fail("Wrong code. \(left) \(left == 1 ? "try" : "tries") left.")
             case .locked(let until): fail("Too many wrong tries. Try again after \(until.formatted(date: .omitted, time: .shortened)).")
             }
         case .choose:
             if PINStore.isTooSimple(pin) {
-                fail("That PIN is too easy to guess. Avoid repeated digits or runs like 123456.")
+                fail("That code is too easy to guess. Avoid repeated digits or runs like 123456.")
             } else {
                 chosen = pin
                 reset(to: .confirm, message: nil)
             }
         case .confirm:
             guard pin == chosen else {
-                reset(to: .choose, message: "Those didn't match. Choose your PIN again.", error: true)
+                reset(to: .choose, message: "Those didn't match. Choose your code again.", error: true)
                 return
             }
             do {
@@ -174,7 +174,7 @@ struct PINSetupFlow: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 done()
             } catch {
-                fail("Couldn't save your PIN. Please try again.")
+                fail("Couldn't save your code. Please try again.")
             }
         }
     }
@@ -185,7 +185,7 @@ struct PINSetupFlow: View {
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error),
               (try? await context.evaluatePolicy(.deviceOwnerAuthentication,
-                                                 localizedReason: "Confirm it's you to reset your SANDI PIN")) == true
+                                                 localizedReason: "Confirm it's you to reset your SANDI SAFE CODE")) == true
         else { return }
         reset(to: .choose, message: nil)
     }

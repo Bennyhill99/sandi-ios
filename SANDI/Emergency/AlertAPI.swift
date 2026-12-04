@@ -1,6 +1,17 @@
 import CoreLocation
 import Foundation
 
+/// The text emergency contacts receive. One text for now, with the live location link
+/// on the end when location sharing is on. The alert server must send the same wording.
+enum AlertMessage {
+    static func text(name: String, includeLocation: Bool, locationLink: String = "[live location link]") -> String {
+        let who = name.trimmingCharacters(in: .whitespaces).isEmpty ? "Your contact" : name
+        var text = "\(who) has activated a SANDI alarm. Please try to check in with \(who) as soon as possible. You'll get another text when \(who) is safe."
+        if includeLocation { text += " See where \(who)'s phone is: \(locationLink)" }
+        return text
+    }
+}
+
 /// Talks to the SANDI alert server, which texts emergency contacts and hosts
 /// the live location page. With no server configured it runs in demo mode.
 struct AlertAPI {

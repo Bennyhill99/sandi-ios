@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// First-run setup, following the Lovable designs:
-/// Welcome -> Link your charm -> Emergency contacts -> SANDI PIN -> What to activate -> Activated.
+/// Welcome -> Your name -> Link your charm -> SANDI SAFE CODE -> What to activate
+/// -> Emergency contacts -> Activated.
 struct OnboardingView: View {
-    enum Step { case welcome, link, contacts, pin, features, done }
+    enum Step { case welcome, name, link, pin, features, contacts, done }
 
     @EnvironmentObject private var settings: AppSettings
     @State private var step: Step = .welcome
@@ -13,11 +14,12 @@ struct OnboardingView: View {
             SandiBackground()
             Group {
                 switch step {
-                case .welcome: WelcomeStep { go(.link) }
-                case .link: LinkCharmStep { go(.contacts) }
-                case .contacts: ContactsStep { go(.pin) }
+                case .welcome: WelcomeStep { go(.name) }
+                case .name: NameStep { go(.link) }
+                case .link: LinkCharmStep { go(.pin) }
                 case .pin: PINStep { go(.features) }
-                case .features: FeaturesStep { go(.done) }
+                case .features: FeaturesStep { go(.contacts) }
+                case .contacts: ContactsStep { go(.done) }
                 case .done: ActivatedStep { settings.hasOnboarded = true }
                 }
             }
@@ -74,13 +76,50 @@ private struct WelcomeStep: View {
     }
 }
 
+// MARK: - Your name
+
+private struct NameStep: View {
+    @EnvironmentObject private var settings: AppSettings
+    let next: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SetupProgressHeader(step: 1)
+            SandiHeading(title: "What should we call you?",
+                         subtitle: "We use your name in the app and in the alert your emergency contacts receive.")
+                .padding(.top, 36)
+            SandiCard(highlighted: true) {
+                TextField("Your name", text: $settings.userName)
+                    .font(.sandiCardTitle)
+                    .textContentType(.name)
+                    .submitLabel(.continue)
+                    .focused($focused)
+                    .onSubmit { if canContinue { next() } }
+            }
+            .padding(.top, 28)
+            Spacer()
+            Button("Continue", action: next)
+                .buttonStyle(.sandiPrimary)
+                .disabled(!canContinue)
+                .opacity(canContinue ? 1 : 0.4)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 12)
+        .onAppear { focused = settings.userName.isEmpty }
+    }
+
+    private var canContinue: Bool { !settings.userName.trimmingCharacters(in: .whitespaces).isEmpty }
+}
+
 // MARK: - Link your charm
 
 private struct LinkCharmStep: View {
     @EnvironmentObject private var dongle: DongleManager
+    @EnvironmentObject private var settings: AppSettings
     let next: () -> Void
-    @State private var started = false
     @State private var timedOut = false
+    @State private var timer: Task<Void, Never>?
 
     private enum CardState { case active, pending, done }
 
@@ -89,25 +128,30 @@ private struct LinkCharmStep: View {
             // Scrolls on smaller phones so the buttons below always stay on screen.
             ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-            SetupProgressHeader(step: 1)
-            SandiHeading(title: "We first need to\nlink your device",
-                         subtitle: "Hold your SANDI Charm nearby — this only takes a moment.")
+            SetupProgressHeader(step: 2)
+            SandiHeading(title: "Now let's link\nyour charm",
+                         subtitle: "Hold your SANDI charm near your phone. This only takes a moment.")
                 .padding(.top, 36)
 
-            CharmView(size: 140, pulsing: started && !connected)
+            CharmView(size: 120, pulsing: searching, dimmed: !connected)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
 
             VStack(spacing: 14) {
+                Button(action: fixBluetooth) {
+                    stepCard("Turn on Bluetooth",
+                             bluetoothBlocked ? bluetoothProblem
+                                : "We use Bluetooth to connect your phone to your charm. Your phone's Bluetooth needs to be on for your SANDI charm to work.",
+                             state: bluetoothBlocked ? .active : .done)
+                }
+                .buttonStyle(.plain)
+                .disabled(!bluetoothBlocked)
                 stepCard("Wake your charm",
-                         "Press and hold the SANDI Charm for 3 seconds until it glows.",
-                         state: started || connected ? .done : .active)
-                stepCard("Turn on Bluetooth",
-                         bluetoothBlocked ? bluetoothProblem : "We use Bluetooth to stay connected to your charm.",
-                         state: !started ? .pending : (bluetoothBlocked ? .active : .done))
+                         "Press and hold your SANDI charm for 3 seconds until it glows.",
+                         state: charmFound ? .done : (bluetoothBlocked ? .pending : .active))
                 stepCard("Pairing",
-                         connected ? "Your charm is connected." : "Keep the charm close to your phone while we connect.",
-                         state: connected ? .done : (started && !bluetoothBlocked ? .active : .pending))
+                         connected ? "Your charm is linked." : "Keep your charm close to your phone while we connect.",
+                         state: connected ? .done : (dongle.status == .connecting ? .active : .pending))
             }
 
             }
@@ -118,45 +162,77 @@ private struct LinkCharmStep: View {
 
             if connected {
                 Button("Continue", action: next).buttonStyle(.sandiPrimary)
-            } else {
-                Button(started ? "Searching…" : (timedOut ? "Try again" : "Connect via Bluetooth")) {
-                    started = true
-                    timedOut = false
-                    dongle.startPairing()
-                    Task {
-                        try? await Task.sleep(for: .seconds(30))
-                        guard started, !connected else { return }
-                        dongle.cancelPairing()
-                        started = false
-                        timedOut = true
-                    }
-                }
-                .buttonStyle(.sandiPrimary)
-                .disabled(started && !bluetoothBlocked)
-            }
-            if timedOut {
-                Text("No SANDI charm found. If you're using a selfie remote, skip this step and turn it on later in Settings > Demo charm.")
+            } else if timedOut {
+                Text("No SANDI charm found yet. Check it's awake and close to your phone.")
                     .font(.footnote)
                     .foregroundStyle(.orange)
+                    .padding(.bottom, 10)
+                Button("Try again", action: search).buttonStyle(.sandiPrimary)
+            }
+            Button("Using the clicker? Tap here") {
+                timer?.cancel()
+                dongle.cancelPairing()
+                settings.selfieRemoteEnabled = true
+                next()
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.sandiMint)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 14)
+            if !connected {
+                Button("Skip for now", action: skip)
+                    .font(.footnote)
+                    .foregroundStyle(Color.sandiTertiary)
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 10)
             }
-            Button("Skip for now (selfie remote or demo simulator)", action: next)
-                .font(.footnote)
-                .foregroundStyle(Color.sandiTertiary)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 14)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
-        .onAppear { if dongle.status == .connected { started = true } }
+        // Start looking straight away. If Bluetooth is off, the search starts by itself once it's on.
+        .onAppear { if !connected { search() } }
+        .onDisappear { timer?.cancel() }
     }
 
     private var connected: Bool { dongle.status == .connected }
+    private var charmFound: Bool { dongle.status == .connecting || connected }
+    private var searching: Bool { dongle.status == .searching || dongle.status == .connecting }
     private var bluetoothBlocked: Bool { dongle.status == .bluetoothOff || dongle.status == .unauthorized }
     private var bluetoothProblem: String {
         dongle.status == .unauthorized
-            ? "Allow Bluetooth for SANDI in Settings > Privacy & Security > Bluetooth."
-            : "Bluetooth is off. Turn it on in Control Centre."
+            ? "SANDI needs permission to use Bluetooth. Tap here to open SANDI's settings and turn Bluetooth on."
+            : "Your phone's Bluetooth is off. Tap here to turn it on."
+    }
+
+    private func fixBluetooth() {
+        if dongle.status == .unauthorized, let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        } else {
+            dongle.promptToTurnOnBluetooth()
+        }
+    }
+
+    private func search() {
+        timedOut = false
+        dongle.startPairing()
+        timer?.cancel()
+        timer = Task { @MainActor in
+            // Give up after 30 seconds of searching (time with Bluetooth off doesn't count).
+            var waited = 0
+            while waited < 30 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled || charmFound { return }
+                if !bluetoothBlocked { waited += 1 }
+            }
+            dongle.cancelPairing()
+            timedOut = true
+        }
+    }
+
+    private func skip() {
+        timer?.cancel()
+        dongle.cancelPairing()
+        next()
     }
 
     private func stepCard(_ title: String, _ subtitle: String, state: CardState) -> some View {
@@ -169,6 +245,7 @@ private struct LinkCharmStep: View {
                         .foregroundStyle(state == .pending ? Color.sandiTertiary : .white)
                     Text(subtitle).font(.subheadline)
                         .foregroundStyle(state == .pending ? Color.sandiTertiary : Color.sandiSecondary)
+                        .multilineTextAlignment(.leading)
                 }
             }
         }
@@ -180,60 +257,18 @@ private struct LinkCharmStep: View {
 private struct ContactsStep: View {
     @EnvironmentObject private var settings: AppSettings
     let next: () -> Void
-    @State private var showingAdd = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SetupProgressHeader(step: 2)
+            SetupProgressHeader(step: 5)
             SandiHeading(title: "Who should we alert?",
-                         subtitle: "Your trusted circle gets a text with your live location when you press your charm.")
+                         subtitle: "Your emergency contacts get a message, with your location if you turn it on, when you press your charm.")
                 .padding(.top, 36)
 
             ScrollView {
-                VStack(spacing: 14) {
-                    SandiCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Your name").font(.subheadline).foregroundStyle(Color.sandiSecondary)
-                            TextField("Shown to your contacts", text: $settings.userName)
-                                .font(.sandiCardTitle)
-                                .textContentType(.name)
-                        }
-                    }
-                    ForEach(settings.contacts) { contact in
-                        SandiCard(highlighted: true) {
-                            HStack(spacing: 16) {
-                                IconBadge(systemName: "person.fill", size: 44)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(contact.name).font(.sandiCardTitle)
-                                    Text(contact.phone).font(.subheadline).foregroundStyle(Color.sandiSecondary)
-                                }
-                                Spacer()
-                                Button {
-                                    settings.contacts.removeAll { $0.id == contact.id }
-                                } label: {
-                                    Image(systemName: "xmark").foregroundStyle(Color.sandiTertiary)
-                                }
-                            }
-                        }
-                    }
-                    Button {
-                        PhoneContactPicker.present { add($0) }
-                    } label: {
-                        SandiCard(highlighted: settings.contacts.isEmpty) {
-                            HStack(spacing: 16) {
-                                IconBadge(systemName: "person.crop.circle.badge.plus", size: 44)
-                                Text("Choose from my contacts").font(.sandiCardTitle).foregroundStyle(.white)
-                            }
-                        }
-                    }
-                    Button { showingAdd = true } label: {
-                        SandiCard {
-                            HStack(spacing: 16) {
-                                IconBadge(systemName: "plus", active: false, size: 44)
-                                Text("Enter a number").font(.sandiCardTitle).foregroundStyle(.white)
-                            }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 14) {
+                    ContactsEditor()
+                    MessagePreview()
                 }
                 .padding(.top, 28)
             }
@@ -242,7 +277,7 @@ private struct ContactsStep: View {
                 .buttonStyle(.sandiPrimary)
                 .disabled(settings.contacts.isEmpty)
                 .opacity(settings.contacts.isEmpty ? 0.4 : 1)
-            Text(settings.contacts.isEmpty ? "Add at least one contact to continue" : "You can change these any time in settings")
+            Text(settings.contacts.isEmpty ? "Add at least one contact to continue" : "You can change these any time from the home screen")
                 .font(.footnote)
                 .foregroundStyle(Color.sandiTertiary)
                 .frame(maxWidth: .infinity)
@@ -250,18 +285,33 @@ private struct ContactsStep: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
-        .sheet(isPresented: $showingAdd) {
-            AddContactView { add($0) }
-        }
-    }
-
-    private func add(_ contact: EmergencyContact) {
-        guard !settings.contacts.contains(where: { $0.phone == contact.phone }) else { return }
-        settings.contacts.append(contact)
     }
 }
 
-// MARK: - SANDI PIN (not in the Lovable set; styled to match)
+/// What emergency contacts will receive, so the user knows what they're signing them up for.
+private struct MessagePreview: View {
+    @EnvironmentObject private var settings: AppSettings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("The text your contacts will receive")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.sandiSecondary)
+            Text(AlertMessage.text(name: firstName, includeLocation: settings.shareLocationEnabled))
+                .font(.subheadline)
+                .foregroundStyle(.white)
+                .padding(14)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .padding(.top, 8)
+    }
+
+    private var firstName: String {
+        settings.userName.split(separator: " ").first.map(String.init) ?? ""
+    }
+}
+
+// MARK: - SANDI SAFE CODE (not in the Lovable set; styled to match)
 
 private struct PINStep: View {
     @EnvironmentObject private var pins: PINStore
@@ -274,7 +324,7 @@ private struct PINStep: View {
             PINSetupFlow(done: next)
                 .padding(.top, 36)
             if hadPIN {
-                Button("Keep my current PIN", action: next)
+                Button("Keep my current SANDI SAFE CODE", action: next)
                     .font(.footnote)
                     .foregroundStyle(Color.sandiTertiary)
                     .padding(.top, 8)
@@ -303,29 +353,8 @@ private struct FeaturesStep: View {
                 .padding(.top, 36)
 
             ScrollView {
-                VStack(spacing: 14) {
-                    FeatureToggleCard(icon: "light.beacon.max",
-                                      title: "Loud siren alarm",
-                                      subtitle: "A loud siren sounds from your phone to draw attention.",
-                                      isOn: $settings.sirenEnabled)
-                    FeatureToggleCard(icon: "lock",
-                                      title: "Lock my phone",
-                                      subtitle: "SANDI locks the screen and blocks your banking apps.",
-                                      isOn: $settings.lockEnabled)
-                    FeatureToggleCard(icon: "message",
-                                      title: "Message my emergency contacts",
-                                      subtitle: "Sends an alert to your trusted circle.",
-                                      isOn: $settings.messageContactsEnabled)
-                    FeatureToggleCard(icon: "mappin.and.ellipse",
-                                      title: "Share the location of my phone and my SANDI charm with emergency contacts",
-                                      subtitle: "Both devices stream their live position to your trusted circle.",
-                                      isOn: $settings.shareLocationEnabled)
-                    FeatureToggleCard(icon: "waveform",
-                                      title: "Record audio",
-                                      subtitle: "Records what's happening, saved on this phone only.",
-                                      isOn: $settings.recordingEnabled)
-                }
-                .padding(.top, 28)
+                ActivationOptions()
+                    .padding(.top, 28)
             }
 
             Button(asking ? "Just a moment…" : "Finish setup") {
@@ -363,7 +392,7 @@ private struct ActivatedStep: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SetupProgressHeader(step: 4)
+            SetupProgressHeader(step: 5)
             Spacer()
             CharmView(size: 200)
             Label("Setup complete", systemImage: "checkmark")

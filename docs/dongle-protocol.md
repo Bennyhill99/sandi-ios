@@ -32,8 +32,13 @@ higher than the last one it accepted (replay protection).
 ## Behaviour
 
 - **Panic:** the full emergency flow starts.
-- **Cancel:** only silences the alarm. The emergency ends only when the owner
-  unlocks SANDI on the phone, so a stolen dongle can't call off an alert.
+- **Cancel:** sent for the same gesture that raised the alert (a double click on
+  the demo clicker; the real charm's gesture is still to be decided). It ends the
+  alert completely and contacts are told the user is safe (decided 2026-12-04).
+  Cancels in the first 5 seconds of an alert are ignored, so panicked extra presses
+  don't call it off. If no alert is running, a cancel is treated as a panic.
+  Ending the alert on the phone still needs Face ID or the iPhone passcode, then
+  the SANDI SAFE CODE.
 - **Heartbeat:** every 60 s. Updates the battery level and "last heard" time.
 - **Test press:** runs the alarm and lock screen without contacting anyone.
 
