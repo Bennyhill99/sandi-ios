@@ -52,12 +52,8 @@ struct EmergencyView: View {
 
                     Spacer()
 
-                    if active.alarmOn {
-                        Button("Silence siren") { emergency.silenceAlarm() }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.bottom, 16)
-                    }
+                    // No "silence" button: the siren only stops when the alert is ended
+                    // with Face ID and the SANDI SAFE CODE, so an attacker can't quieten it.
                     Button(active.isTest ? "End test" : "I'm safe") {
                         Task { await emergency.markSafe() }
                     }
