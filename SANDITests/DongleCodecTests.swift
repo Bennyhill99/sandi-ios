@@ -42,3 +42,13 @@ final class DongleCodecTests: XCTestCase {
 enum DongleProtocolVectors {
     static let panicCounter1 = "0101000000016400daa19c0b7c17b13d"
 }
+
+final class SelfieRemoteTests: XCTestCase {
+    @MainActor
+    func testPressCountsMapToMessages() {
+        XCTAssertNil(SelfieRemoteListener.messageType(forPresses: 0))
+        XCTAssertEqual(SelfieRemoteListener.messageType(forPresses: 1), .test)
+        XCTAssertEqual(SelfieRemoteListener.messageType(forPresses: 2), .panic)
+        XCTAssertEqual(SelfieRemoteListener.messageType(forPresses: 5), .panic)
+    }
+}

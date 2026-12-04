@@ -118,19 +118,23 @@ private struct LinkCharmStep: View {
     @EnvironmentObject private var dongle: DongleManager
     let next: () -> Void
     @State private var started = false
+    @State private var timedOut = false
 
     private enum CardState { case active, pending, done }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Scrolls on smaller phones so the buttons below always stay on screen.
+            ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
             SetupProgressHeader(step: 2)
             SandiHeading(title: "Now let's link\nyour charm",
                          subtitle: "Hold your SANDI Charm nearby — this only takes a moment.")
                 .padding(.top, 36)
 
-            CharmView(size: 160, pulsing: started && !connected, dimmed: !connected)
+            CharmView(size: 120, pulsing: started && !connected, dimmed: !connected)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 36)
+                .padding(.vertical, 24)
 
             VStack(spacing: 14) {
                 stepCard("Wake your charm",
@@ -144,19 +148,37 @@ private struct LinkCharmStep: View {
                          state: connected ? .done : (started && !bluetoothBlocked ? .active : .pending))
             }
 
-            Spacer(minLength: 20)
+            }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+
+            Spacer(minLength: 12)
 
             if connected {
                 Button("Continue", action: next).buttonStyle(.sandiPrimary)
             } else {
-                Button(started ? "Searching…" : "Connect via Bluetooth") {
+                Button(started ? "Searching…" : (timedOut ? "Try again" : "Connect via Bluetooth")) {
                     started = true
+                    timedOut = false
                     dongle.startPairing()
+                    Task {
+                        try? await Task.sleep(for: .seconds(30))
+                        guard started, !connected else { return }
+                        dongle.cancelPairing()
+                        started = false
+                        timedOut = true
+                    }
                 }
                 .buttonStyle(.sandiPrimary)
                 .disabled(started && !bluetoothBlocked)
             }
-            Button("Skip for now — use the demo simulator", action: next)
+            if timedOut {
+                Text("No SANDI charm found. If you're using a selfie remote, skip this step and turn it on later in Settings > Demo charm.")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.top, 10)
+            }
+            Button("Skip for now (selfie remote or demo simulator)", action: next)
                 .font(.footnote)
                 .foregroundStyle(Color.sandiTertiary)
                 .frame(maxWidth: .infinity)

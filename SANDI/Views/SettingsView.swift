@@ -78,6 +78,14 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Use a selfie remote as the charm", isOn: $settings.selfieRemoteEnabled)
+            } header: {
+                Text("Demo charm")
+            } footer: {
+                Text("Pair a Bluetooth selfie remote in iOS Settings > Bluetooth first. While SANDI is open on screen, press the remote once to run a test alert, or twice quickly for an emergency. It doesn't work with the phone locked, and your phone's volume up button counts as a press too.")
+            }
+
+            Section {
                 Toggle("Show charm simulator", isOn: $showDeveloper)
                 Button("Run setup again") {
                     Task { if await confirmOwner("Confirm it's you to run setup again") { settings.hasOnboarded = false } }

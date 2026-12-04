@@ -4,6 +4,8 @@ struct RootView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var emergency: EmergencyCoordinator
     @EnvironmentObject private var pins: PINStore
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -20,7 +22,20 @@ struct RootView: View {
             EmergencyView()
                 .interactiveDismissDisabled()
         }
+        .background {
+            if settings.selfieRemoteEnabled {
+                HiddenVolumeSlider(listener: model.selfieRemote).frame(width: 1, height: 1)
+            }
+        }
+        .onChange(of: scenePhase, initial: true) { updateRemote() }
+        .onChange(of: emergency.active == nil) { updateRemote() }
+        .onChange(of: settings.selfieRemoteEnabled) { updateRemote() }
+        .onChange(of: settings.hasOnboarded) { updateRemote() }
         .tint(.sandiMint)
         .preferredColorScheme(.dark)
+    }
+
+    private func updateRemote() {
+        model.updateSelfieRemote(appActive: scenePhase == .active)
     }
 }

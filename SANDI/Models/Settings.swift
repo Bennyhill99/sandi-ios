@@ -25,6 +25,8 @@ final class AppSettings: ObservableObject {
     @Published var recordingEnabled: Bool { didSet { defaults.set(recordingEnabled, forKey: Keys.recording) } }
     /// Base URL of the SANDI alert server. Empty = demo mode (alerts are logged, not sent).
     @Published var serverURL: String { didSet { defaults.set(serverURL, forKey: Keys.server) } }
+    /// Demo: a Bluetooth selfie remote triggers SANDI while the app is open.
+    @Published var selfieRemoteEnabled: Bool { didSet { defaults.set(selfieRemoteEnabled, forKey: Keys.selfieRemote) } }
 
     // What a charm press activates (the "Now let's get you set up" screen).
     @Published var sirenEnabled: Bool { didSet { defaults.set(sirenEnabled, forKey: Keys.siren) } }
@@ -38,6 +40,7 @@ final class AppSettings: ObservableObject {
         static let contacts = "sandi.contacts"
         static let recording = "sandi.recordingEnabled"
         static let server = "sandi.serverURL"
+        static let selfieRemote = "sandi.selfieRemoteEnabled"
         static let siren = "sandi.sirenEnabled"
         static let lock = "sandi.lockEnabled"
         static let message = "sandi.messageContactsEnabled"
@@ -50,6 +53,7 @@ final class AppSettings: ObservableObject {
         userName = defaults.string(forKey: Keys.userName) ?? ""
         recordingEnabled = defaults.bool(forKey: Keys.recording)
         serverURL = defaults.string(forKey: Keys.server) ?? ""
+        selfieRemoteEnabled = defaults.bool(forKey: Keys.selfieRemote)
         sirenEnabled = defaults.object(forKey: Keys.siren) as? Bool ?? true
         lockEnabled = defaults.object(forKey: Keys.lock) as? Bool ?? true
         messageContactsEnabled = defaults.object(forKey: Keys.message) as? Bool ?? true
@@ -68,6 +72,7 @@ final class AppSettings: ObservableObject {
         contacts = []
         recordingEnabled = false
         serverURL = ""
+        selfieRemoteEnabled = false
         sirenEnabled = true
         lockEnabled = true
         messageContactsEnabled = true

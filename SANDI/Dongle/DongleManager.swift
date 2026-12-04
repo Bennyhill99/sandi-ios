@@ -58,6 +58,14 @@ final class DongleManager: NSObject, ObservableObject {
         central.scanForPeripherals(withServices: [SANDIBluetooth.service])
     }
 
+    /// Stop looking for a new dongle (e.g. nothing was found in time).
+    func cancelPairing() {
+        wantsPairing = false
+        guard pairedID == nil, status == .searching else { return }
+        central.stopScan()
+        status = .notPaired
+    }
+
     func forget() {
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
         peripheral = nil
