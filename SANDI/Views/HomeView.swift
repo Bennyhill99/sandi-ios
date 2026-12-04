@@ -64,6 +64,7 @@ struct HomeView: View {
                             }
                         }
 
+                        if settings.selfieRemoteEnabled { SelfieRemoteCard().padding(.top, 12) }
                         if showDeveloper { SimulatorCard().padding(.top, 12) }
                     }
                     .padding(.horizontal, 24)
@@ -158,6 +159,27 @@ struct RowCard: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(Color.sandiTertiary)
+            }
+        }
+    }
+}
+
+private struct SelfieRemoteCard: View {
+    @EnvironmentObject private var remote: SelfieRemoteListener
+
+    var body: some View {
+        SandiCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Circle().fill(remote.isListening ? Color.sandiMint : Color.orange).frame(width: 8, height: 8)
+                    Text(remote.isListening ? "Selfie remote ready" : "Selfie remote paused").font(.sandiCardTitle)
+                }
+                Text("Keep SANDI open. Press once to test, twice quickly for an emergency.")
+                    .font(.footnote).foregroundStyle(Color.sandiSecondary)
+                if let press = remote.lastPress {
+                    Text("Last press \(press.formatted(.relative(presentation: .named)))")
+                        .font(.caption).foregroundStyle(Color.sandiTertiary)
+                }
             }
         }
     }

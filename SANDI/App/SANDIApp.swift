@@ -14,6 +14,7 @@ struct SANDIApp: App {
                 .environmentObject(model.blocker)
                 .environmentObject(model.emergency)
                 .environmentObject(model.location)
+                .environmentObject(model.selfieRemote)
         }
     }
 }
@@ -26,12 +27,29 @@ final class AppModel: ObservableObject {
     let dongle = DongleManager()
     let blocker = AppBlocker()
     let location = LocationService()
+    let selfieRemote = SelfieRemoteListener()
     let emergency: EmergencyCoordinator
 
     init() {
         emergency = EmergencyCoordinator(settings: settings, pins: pins, blocker: blocker, location: location)
         dongle.onMessage = { [weak self] message in
             Task { @MainActor in self?.emergency.handle(message) }
+        }
+        selfieRemote.onPresses = { [weak self] count in
+            guard let self, let type = SelfieRemoteListener.messageType(forPresses: count) else { return }
+            // Same path as the simulator: a signed message through the dongle checks.
+            self.simulator.send(type)
+        }
+    }
+
+    /// Listen to the selfie remote only while SANDI is open, set up, and not in an emergency.
+    func updateSelfieRemote(appActive: Bool) {
+        if emergency.active != nil {
+            selfieRemote.stop(settings.sirenEnabled ? .alarm : .restoreVolume)
+        } else if settings.selfieRemoteEnabled && settings.hasOnboarded && appActive {
+            selfieRemote.start()
+        } else {
+            selfieRemote.stop(.restoreVolume)
         }
     }
 
