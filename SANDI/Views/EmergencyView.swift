@@ -71,7 +71,9 @@ struct EmergencyView: View {
     }
 
     private func requirementText(_ active: EmergencyCoordinator.ActiveEmergency) -> String {
-        let check = pins.hasPIN ? "Face ID and your SANDI SAFE CODE required." : "Face ID or passcode required."
+        let check = pins.hasPIN
+            ? "Face ID (or your iPhone passcode), then your SANDI SAFE CODE."
+            : "Face ID or your iPhone passcode required."
         return active.isTest ? check : check + " Your contacts will be told you're safe."
     }
 

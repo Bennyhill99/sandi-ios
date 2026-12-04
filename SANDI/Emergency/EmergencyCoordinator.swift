@@ -46,7 +46,10 @@ final class EmergencyCoordinator: ObservableObject {
         switch message.type {
         case .panic: trigger(test: false)
         case .test: trigger(test: true)
-        case .cancel: silenceAlarm()
+        case .cancel:
+            // Triple click on the charm. With no alert running, treat it as a call for help:
+            // someone in danger may press several times, and must never get nothing.
+            if active == nil { trigger(test: false) } else { silenceAlarm() }
         case .heartbeat: break
         }
     }
@@ -73,13 +76,13 @@ final class EmergencyCoordinator: ObservableObject {
         if settings.messageContactsEnabled { Task { await sendAlert() } }
     }
 
-    /// Dongle "cancel" only silences the alarm. Ending the emergency needs the owner.
+    /// Charm "cancel" (triple click) only silences the siren. Ending the emergency needs the owner.
     func silenceAlarm() {
         audio.stopAlarm()
         active?.alarmOn = false
     }
 
-    /// Step 1 of ending an emergency: Face ID (or the phone passcode if Face ID isn't available).
+    /// Step 1 of ending an emergency: Face ID, or the iPhone passcode if Face ID fails or isn't available.
     /// Then the SANDI PIN is asked for. Without a PIN set up, Face ID alone ends it.
     func markSafe() async {
         guard active != nil, !awaitingPIN else { return }
@@ -156,10 +159,13 @@ final class EmergencyCoordinator: ObservableObject {
 
     private func authenticateOwner() async -> Bool {
         let context = LAContext()
+        // If Face ID doesn't recognise the user, iOS offers this button to type the iPhone passcode.
+        context.localizedFallbackTitle = "Enter iPhone Passcode"
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return true }
         return (try? await context.evaluatePolicy(
-            .deviceOwnerAuthentication, localizedReason: "Confirm it's you to end the emergency")) ?? false
+            .deviceOwnerAuthentication,
+            localizedReason: "Use Face ID or your iPhone passcode to end the alert")) ?? false
     }
 
     private func beginBackgroundTime() {
